@@ -1,10 +1,10 @@
 #!/bin/bash
 set -e
 
-# 改用非 root 可使用的 8080 埠
+# 非 root 可使用的 8080 埠
 export VLESS_PORT=${VLESS_PORT:-"8080"}
 
-# 自動指定工作目錄為當前使用者的家目錄
+# 工作目錄為當前使用者的家目錄
 export FILE_PATH="$HOME"
 export DATA_PATH="${FILE_PATH}/singbox_data"
 cd "$FILE_PATH"
@@ -52,21 +52,19 @@ download_file() {
   fi
 }
 
-# 下載 sing-box 直接存為家目錄下的 sing-box
 SINGBOX_BIN="${FILE_PATH}/sing-box"
 if [ ! -f "$SINGBOX_BIN" ]; then
   download_file "${BASE_URL}/sb" "$SINGBOX_BIN"
   chmod +x "$SINGBOX_BIN"
 fi
 
-# 下載 cloudflared 直接存為家目錄下的 cloudflared
 CF_BIN="${FILE_PATH}/cloudflared"
 if [ ! -f "$CF_BIN" ]; then
   download_file "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${CF_ARCH}" "$CF_BIN"
   chmod +x "$CF_BIN"
 fi
 
-# 寫入 config.json，加入 WebSocket 傳輸協議
+# VLESS + WebSocket 設定
 cat > "${FILE_PATH}/config.json" <<EOF
 {
   "log": { "disabled": true },
@@ -123,32 +121,5 @@ echo -e "\n--- 節點連結 ---"
 cat "${FILE_PATH}/list.txt"
 echo -e "\n\e[1;32m${FILE_PATH}/sub.txt 已儲存\e[0m"
 
-schedule_restart() {
-  echo "[定時重啟:Sing-box] 已啟動（北京時間 00:03）"
-  LAST_RESTART_DAY=-1
-
-  while true; do
-    now_ts=$(date +%s)
-    beijing_ts=$((now_ts + 28800))
-    H=$(( (beijing_ts / 3600) % 24 ))
-    M=$(( (beijing_ts / 60) % 60 ))
-    D=$(( beijing_ts / 86400 ))
-
-    if [ "$H" -eq 0 ] && [ "$M" -eq 3 ] && [ "$D" -ne "$LAST_RESTART_DAY" ]; then
-      echo "[定時重啟:Sing-box] 到達 00:03 → 重啟 sing-box"
-      LAST_RESTART_DAY=$D
-
-      kill "$SINGBOX_PID" 2>/dev/null || true
-      sleep 3
-
-      "$SINGBOX_BIN" run -c "${FILE_PATH}/config.json" &
-      SINGBOX_PID=$!
-
-      echo "[Sing-box重啟完成] 新 PID: $SINGBOX_PID"
-    fi
-
-    sleep 1
-  done
-}
-
-schedule_restart
+# 持續運行，不再定時重啟
+wait "$SINGBOX_PID"
