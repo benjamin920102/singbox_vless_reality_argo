@@ -60,7 +60,7 @@ fi
 
 CF_BIN="${FILE_PATH}/cloudflared"
 if [ ! -f "$CF_BIN" ]; then
-  download_file "https://ghfast.top/github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${CF_ARCH}" "$CF_BIN"
+  download_file "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${CF_ARCH}" "$CF_BIN"
   chmod +x "$CF_BIN"
 fi
 
